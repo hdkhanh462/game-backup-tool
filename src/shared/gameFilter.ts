@@ -1,4 +1,5 @@
 import ignore, { type Ignore } from 'ignore';
+
 import type { GameFilter } from './types';
 
 export const DEFAULT_GAME_FILTER: GameFilter = { patterns: [] };
@@ -48,11 +49,10 @@ function getMatcher(patterns: string[]): Ignore {
 export function isFileIncluded(filter: GameFilter, relativePath: string): boolean {
   if (filter.patterns.length === 0) return true;
   const normalized = relativePath.replace(/\\+/g, '/').replace(/^(\.?\/)+/, '');
-  let ignored = false;
+  if (normalized === '') return true;
   try {
-    ignored = normalized !== '' && getMatcher(filter.patterns).ignores(normalized);
+    return !getMatcher(filter.patterns).ignores(normalized);
   } catch {
-    ignored = false;
+    return true;
   }
-  return !ignored;
 }
