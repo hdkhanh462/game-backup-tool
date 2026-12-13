@@ -63,18 +63,6 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
     if (picked) onChange(await api.system.collapsePath(picked));
   };
 
-  const handleBrowseFilterFolder = async (): Promise<void> => {
-    if (!resolved?.ok) return;
-    const picked = await api.system.pickFolder();
-    if (!picked) return;
-    const toSlashes = (value: string): string => value.replace(/\\+/g, '/').replace(/\/+$/, '');
-    const root = toSlashes(resolved.path);
-    const target = toSlashes(picked);
-    if (!target.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return;
-    const line = `/${target.slice(root.length + 1)}/`;
-    setPatternsText((current) => (current.trim() === '' ? line : `${current.replace(/\s+$/, '')}\n${line}`));
-  };
-
   const submit = handleSubmit((values) => {
     onSubmit({ ...values, localPath: values.localPath.trim(), filter: { patterns: parsePatterns(patternsText) } });
   });
@@ -121,19 +109,14 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
         <Field>
           <FieldLabel>{t('games:form.filterLabel')}</FieldLabel>
           <FieldContent>
-            <div className="flex items-start gap-2">
-              <Textarea
-                rows={4}
-                spellCheck={false}
-                className="font-mono"
-                value={patternsText}
-                placeholder={'*.log\nFolderA/*.log\nFolderB/\n!FolderB/keep.sav'}
-                onChange={(event) => setPatternsText(event.target.value)}
-              />
-              <Button type="button" variant="outline" disabled={!resolved?.ok} onClick={handleBrowseFilterFolder}>
-                {t('actions.browse')}
-              </Button>
-            </div>
+            <Textarea
+              rows={4}
+              spellCheck={false}
+              className="font-mono"
+              value={patternsText}
+              placeholder={'*.log\nFolderA/*.log\nFolderB/\n!FolderB/keep.sav'}
+              onChange={(event) => setPatternsText(event.target.value)}
+            />
             <p className="text-xs text-muted-foreground">{t('games:form.filterHint')}</p>
           </FieldContent>
         </Field>

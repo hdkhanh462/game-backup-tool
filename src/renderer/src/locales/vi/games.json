@@ -38,7 +38,7 @@
     "resolvedPath": "Đường dẫn thực: {{path}}",
     "localPathHint": "Hỗ trợ placeholder như %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Được lưu lên Drive để máy khác dùng lại.",
     "filterLabel": "Lọc tệp & thư mục",
-    "filterHint": "Bỏ qua các tệp khớp pattern. Mỗi dòng một pattern kiểu .gitignore, tính từ thư mục game, ví dụ *.log, FolderA/*.log, FolderB/. Dùng ! để giữ lại tệp. Chỉ sao lưu một số tệp: *, !*/, !*.sav"
+    "filterHint": "Bỏ qua các tệp khớp pattern. Dùng ! để giữ lại tệp. Chỉ sao lưu một số tệp: *, !*/, !*.sav"
   },
   "import": {
     "title": "Nhập game từ Drive",

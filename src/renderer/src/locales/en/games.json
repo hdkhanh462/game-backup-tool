@@ -38,7 +38,7 @@
     "resolvedPath": "Resolves to: {{path}}",
     "localPathHint": "Supports placeholders such as %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Saved to Drive so other devices can reuse it.",
     "filterLabel": "File & folder filter",
-    "filterHint": "Files matching a pattern are skipped. One .gitignore-style pattern per line, relative to the game folder, e.g. *.log, FolderA/*.log, FolderB/. Use ! to keep files. To back up only some files: *, !*/, !*.sav"
+    "filterHint": "Files matching a pattern are skipped. Use ! to keep files. To back up only some files: *, !*/, !*.sav"
   },
   "import": {
     "title": "Import games from Drive",
