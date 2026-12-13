@@ -1,36 +1,58 @@
+import ignore, { type Ignore } from 'ignore';
 import type { GameFilter } from './types';
 
-export const DEFAULT_GAME_FILTER: GameFilter = { mode: 'none', extensions: [] };
+export const DEFAULT_GAME_FILTER: GameFilter = { patterns: [] };
 
-export function normalizeExtension(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/^\*?\./, '');
+/**
+ * Filter patterns use .gitignore syntax (via the `ignore` package), matched case-insensitively against paths relative to the game folder:
+ * one pattern per line, `#` comments, `*` / `**` / `?` / `[abc]`, a leading or middle `/` anchors to the game folder, a trailing `/` matches folders only,
+ * and `!` re-includes. Files matching the patterns are skipped. To back up only some files, ignore everything and re-include them:
+ * lines `*`, then `!*` + `/` (folders), then `!*.sav`.
+ */
+
+export function normalizePatterns(list: string[]): string[] {
+  return list.map((line) => line.replace(/\r/g, '').trim()).filter((line) => line !== '');
 }
 
-export function normalizeExtensions(list: string[]): string[] {
-  return [...new Set(list.map(normalizeExtension))];
+/** One pattern per line. */
+export function parsePatterns(text: string): string[] {
+  return normalizePatterns(text.split('\n'));
 }
 
-/** Parses free text like ".sav, *.dat  log" into a normalized extension list. */
-export function parseExtensions(text: string): string[] {
-  return normalizeExtensions(text.split(/[\s,;]+/).filter((part) => part !== ''));
+export function formatPatterns(patterns: string[]): string {
+  return patterns.join('\n');
 }
 
-export function normalizeFilter(filter: Partial<GameFilter> | null | undefined): GameFilter {
-  if (!filter || (filter.mode !== 'blacklist' && filter.mode !== 'whitelist')) return { ...DEFAULT_GAME_FILTER };
-  return { mode: filter.mode, extensions: normalizeExtensions(filter.extensions ?? []) };
+/** Accepts current filters as well as ones saved before patterns existed (a `mode` plus an `extensions` list). */
+export function normalizeFilter(filter: (Partial<GameFilter> & { mode?: string; extensions?: string[] }) | null | undefined): GameFilter {
+  if (!filter) return { patterns: [] };
+  const extensions = (filter.extensions ?? []).map((ext) => ext.trim().replace(/^\*?\./, '')).filter((ext) => ext !== '');
+  const legacy: string[] = [];
+  if (filter.mode === 'blacklist') legacy.push(...extensions.map((ext) => `*.${ext}`));
+  else if (filter.mode === 'whitelist' && extensions.length > 0) legacy.push('*', '!*/', ...extensions.map((ext) => `!*.${ext}`));
+  return { patterns: normalizePatterns([...(filter.patterns ?? []), ...legacy]) };
 }
 
-export function fileExtension(fileName: string): string {
-  const base = fileName.split(/[\\/]/).pop() ?? fileName;
-  const dot = base.lastIndexOf('.');
-  return dot <= 0 ? '' : base.slice(dot + 1).toLowerCase();
+const matcherCache = new WeakMap<string[], Ignore>();
+
+function getMatcher(patterns: string[]): Ignore {
+  let matcher = matcherCache.get(patterns);
+  if (!matcher) {
+    matcher = ignore().add(patterns);
+    matcherCache.set(patterns, matcher);
+  }
+  return matcher;
 }
 
-export function isFileIncluded(filter: GameFilter, fileName: string): boolean {
-  if (filter.mode === 'none') return true;
-  const listed = filter.extensions.includes(fileExtension(fileName));
-  return filter.mode === 'whitelist' ? listed : !listed;
+/** `relativePath` is the file's path relative to the game's local folder. */
+export function isFileIncluded(filter: GameFilter, relativePath: string): boolean {
+  if (filter.patterns.length === 0) return true;
+  const normalized = relativePath.replace(/\\+/g, '/').replace(/^(\.?\/)+/, '');
+  let ignored = false;
+  try {
+    ignored = normalized !== '' && getMatcher(filter.patterns).ignores(normalized);
+  } catch {
+    ignored = false;
+  }
+  return !ignored;
 }

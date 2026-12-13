@@ -136,7 +136,7 @@ export async function runBackup(game: Game, onProgress: (progress: TransferProgr
   try {
     emit({ phase: 'scanning', filesDone: 0, filesTotal: 0, bytesDone: 0, bytesTotal: 0 });
     const rootDir = expandPath(game.localPath);
-    const absoluteFiles = (await walk(rootDir)).filter((f) => isFileIncluded(game.filter, f));
+    const absoluteFiles = (await walk(rootDir)).filter((f) => isFileIncluded(game.filter, toPosix(path.relative(rootDir, f))));
     const sizes = await Promise.all(absoluteFiles.map(async (f) => (await stat(f)).size));
     const bytesTotal = sizes.reduce((a, b) => a + b, 0);
     const filesTotal = absoluteFiles.length;

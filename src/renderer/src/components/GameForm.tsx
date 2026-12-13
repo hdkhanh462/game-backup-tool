@@ -3,12 +3,12 @@ import { Button } from '@renderer/components/ui/button';
 import { DialogFooter } from '@renderer/components/ui/dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@renderer/components/ui/field';
 import { Input } from '@renderer/components/ui/input';
+import { Textarea } from '@renderer/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip';
 import type { GameFormProps, GameFormValues } from '@renderer/features/games/types';
 import { api } from '@renderer/lib/api';
 import { useDialogStore } from '@renderer/store/useDialogStore';
-import { DEFAULT_GAME_FILTER, parseExtensions } from '@shared/gameFilter';
-import type { GameFilterMode } from '@shared/types';
+import { DEFAULT_GAME_FILTER, formatPatterns, parsePatterns } from '@shared/gameFilter';
 import { FolderIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 const EMPTY_VALUES: GameFormValues = { name: '', localPath: '', driveFolderId: null, driveFolderPath: null, filter: DEFAULT_GAME_FILTER };
-const FILTER_MODES: GameFilterMode[] = ['none', 'blacklist', 'whitelist'];
 
 export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, rootFolderPath, onSubmit, onCancel }: GameFormProps): React.JSX.Element {
   const { t } = useTranslation(['common', 'games']);
@@ -27,7 +26,7 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
     localPath: z.string().trim().min(1, t('games:form.localPathRequired')),
     driveFolderId: z.string().nullable(),
     driveFolderPath: z.string().nullable(),
-    filter: z.object({ mode: z.enum(['none', 'blacklist', 'whitelist']), extensions: z.array(z.string()) }),
+    filter: z.object({ patterns: z.array(z.string()) }),
   });
 
   const {
@@ -41,11 +40,9 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
     defaultValues: defaultValues ?? EMPTY_VALUES,
   });
 
-  const [extensionsText, setExtensionsText] = useState((defaultValues?.filter.extensions ?? []).map((e) => `.${e}`).join(', '));
-  const [extensionsError, setExtensionsError] = useState(false);
+  const [patternsText, setPatternsText] = useState(formatPatterns(defaultValues?.filter.patterns ?? []));
   const [resolved, setResolved] = useState<{ ok: true; path: string } | { ok: false; error: string } | null>(null);
   const localPath = useWatch({ control, name: 'localPath' });
-  const filterMode = useWatch({ control, name: 'filter.mode' });
 
   useEffect(() => {
     if (!localPath.trim()) {
@@ -66,14 +63,20 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
     if (picked) onChange(await api.system.collapsePath(picked));
   };
 
+  const handleBrowseFilterFolder = async (): Promise<void> => {
+    if (!resolved?.ok) return;
+    const picked = await api.system.pickFolder();
+    if (!picked) return;
+    const toSlashes = (value: string): string => value.replace(/\\+/g, '/').replace(/\/+$/, '');
+    const root = toSlashes(resolved.path);
+    const target = toSlashes(picked);
+    if (!target.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return;
+    const line = `/${target.slice(root.length + 1)}/`;
+    setPatternsText((current) => (current.trim() === '' ? line : `${current.replace(/\s+$/, '')}\n${line}`));
+  };
+
   const submit = handleSubmit((values) => {
-    const extensions = values.filter.mode === 'none' ? [] : parseExtensions(extensionsText);
-    if (values.filter.mode === 'whitelist' && extensions.length === 0) {
-      setExtensionsError(true);
-      return;
-    }
-    setExtensionsError(false);
-    onSubmit({ ...values, localPath: values.localPath.trim(), filter: { mode: values.filter.mode, extensions } });
+    onSubmit({ ...values, localPath: values.localPath.trim(), filter: { patterns: parsePatterns(patternsText) } });
   });
 
   return (
@@ -118,34 +121,20 @@ export function GameForm({ defaultValues, isConnected, isPending, rootFolderId, 
         <Field>
           <FieldLabel>{t('games:form.filterLabel')}</FieldLabel>
           <FieldContent>
-            <Controller
-              name="filter.mode"
-              control={control}
-              render={({ field }) => (
-                <div className="flex gap-2">
-                  {FILTER_MODES.map((mode) => (
-                    <Button key={mode} type="button" size="sm" variant={field.value === mode ? 'default' : 'outline'} onClick={() => field.onChange(mode)}>
-                      {t(`games:form.filterMode.${mode}`)}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            />
-            {filterMode !== 'none' && (
-              <>
-                <Input
-                  aria-invalid={extensionsError || undefined}
-                  value={extensionsText}
-                  placeholder=".log, .tmp, .bak"
-                  onChange={(event) => {
-                    setExtensionsText(event.target.value);
-                    setExtensionsError(false);
-                  }}
-                />
-                {extensionsError && <FieldError>{t('games:form.filterWhitelistRequired')}</FieldError>}
-                <p className="text-xs text-muted-foreground">{t(`games:form.filterHint.${filterMode}`)}</p>
-              </>
-            )}
+            <div className="flex items-start gap-2">
+              <Textarea
+                rows={4}
+                spellCheck={false}
+                className="font-mono"
+                value={patternsText}
+                placeholder={'*.log\nFolderA/*.log\nFolderB/\n!FolderB/keep.sav'}
+                onChange={(event) => setPatternsText(event.target.value)}
+              />
+              <Button type="button" variant="outline" disabled={!resolved?.ok} onClick={handleBrowseFilterFolder}>
+                {t('actions.browse')}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t('games:form.filterHint')}</p>
           </FieldContent>
         </Field>
 

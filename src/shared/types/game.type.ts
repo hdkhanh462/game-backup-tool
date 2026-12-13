@@ -1,9 +1,6 @@
-export type GameFilterMode = 'none' | 'blacklist' | 'whitelist';
-
 export interface GameFilter {
-  mode: GameFilterMode;
-  /** Lowercase extensions without the leading dot. An empty string matches files with no extension. */
-  extensions: string[];
+  /** .gitignore-style patterns, one per entry, relative to the game's local folder. See shared/gameFilter.ts. */
+  patterns: string[];
 }
 
 export interface Game {
