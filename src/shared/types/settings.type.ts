@@ -4,4 +4,6 @@ export interface AppSettings {
   safetyBackupBeforeRestore: boolean;
   theme: 'light' | 'dark' | 'system';
   language: string | null;
+  /** Open the main window maximized on startup instead of at its default size. */
+  startMaximized: boolean;
 }

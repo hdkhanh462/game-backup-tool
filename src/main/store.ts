@@ -27,6 +27,7 @@ export function getStore(): Promise<StoreType<StoreSchema>> {
             safetyBackupBeforeRestore: true,
             theme: 'system',
             language: 'en',
+            startMaximized: false,
           },
         },
       });

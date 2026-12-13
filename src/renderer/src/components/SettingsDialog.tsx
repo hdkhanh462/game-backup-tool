@@ -37,7 +37,19 @@ export function SettingsDialog(): React.JSX.Element {
 
         <form className="contents" onSubmit={submit}>
           <FieldGroup>
-            <p className="text-sm font-medium">{t('settings:backup.sectionTitle')}</p>
+            <Controller
+              name="startMaximized"
+              control={control}
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <FieldContent>
+                    <FieldLabel htmlFor="start-maximized">{t('settings:general.startMaximized')}</FieldLabel>
+                  </FieldContent>
+                  <Switch id="start-maximized" checked={field.value} onCheckedChange={field.onChange} />
+                </Field>
+              )}
+            />
+
             <Controller
               name="incrementalBackupEnabled"
               control={control}
@@ -51,7 +63,6 @@ export function SettingsDialog(): React.JSX.Element {
               )}
             />
 
-            <p className="text-sm font-medium">{t('settings:restore.sectionTitle')}</p>
             <Controller
               name="confirmBeforeOverwrite"
               control={control}

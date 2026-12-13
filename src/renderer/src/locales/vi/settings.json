@@ -10,6 +10,7 @@
     "safetyBackupDefault": "Sao lưu save hiện tại trước khi khôi phục"
   },
   "general": {
-    "sectionTitle": "Chung"
+    "sectionTitle": "Chung",
+    "startMaximized": "Mở toàn màn hình (maximize) khi khởi động"
   }
 }

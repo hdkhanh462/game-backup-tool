@@ -6,4 +6,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   safetyBackupBeforeRestore: true,
   theme: 'system',
   language: 'en',
+  startMaximized: false,
 };
