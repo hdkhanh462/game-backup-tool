@@ -14,7 +14,10 @@ function withFilter(game: Game): Game {
 
 export async function list(): Promise<Game[]> {
   const store = await getStore();
-  return store.get('games').map(withFilter);
+  return store
+    .get('games')
+    .map(withFilter)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function get(id: string): Promise<Game> {
