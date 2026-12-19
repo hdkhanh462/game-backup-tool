@@ -2,10 +2,10 @@ import type { DialogState } from '@renderer/types/dialog-store.type';
 import { create } from 'zustand';
 
 export const useDialogStore = create<DialogState>((set) => ({
-  gameDialog: { open: false, game: null },
-  openAddGameDialog: () => set({ gameDialog: { open: true, game: null } }),
-  openEditGameDialog: (game) => set({ gameDialog: { open: true, game } }),
-  closeGameDialog: () => set((state) => ({ gameDialog: { ...state.gameDialog, open: false } })),
+  gameEditor: { open: false, game: null },
+  openAddGame: () => set({ gameEditor: { open: true, game: null } }),
+  openEditGame: (game) => set({ gameEditor: { open: true, game } }),
+  closeGameEditor: () => set({ gameEditor: { open: false, game: null } }),
 
   driveFolderPicker: null,
   openDriveFolderPicker: (request) => set({ driveFolderPicker: request }),

@@ -1,6 +1,6 @@
 import { app, dialog, ipcMain, shell } from 'electron';
 
-import type { AppSettings, GameInput, RestoreOptions } from '../shared/types';
+import type { AppSettings, BackupRunOptions, GameInput, RestoreOptions } from '../shared/types';
 import * as auth from './auth';
 import * as backup from './backup';
 import * as drive from './drive';
@@ -29,14 +29,14 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:update', (_event, id: string, patch: Partial<GameInput>) => games.update(id, patch));
   ipcMain.handle('games:remove', (_event, id: string) => games.remove(id));
 
-  ipcMain.handle('backup:run', async (event, gameId: string) => {
+  ipcMain.handle('backup:run', async (event, gameId: string, options?: BackupRunOptions) => {
     if (isBusy(gameId)) throw new Error('A backup or restore is already running for this game');
     const game = await games.get(gameId);
     try {
       return await backup.runBackup(game, (progress) => {
         setOperation(gameId, progress);
         event.sender.send('backup:progress', progress);
-      });
+      }, { sourceIds: options?.sourceIds });
     } finally {
       clearOperation(gameId);
     }

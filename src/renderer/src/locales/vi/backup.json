@@ -10,9 +10,12 @@
   },
   "restoreConfirm": {
     "title": "Khôi phục {{name}}?",
-    "description": "Thao tác này sẽ ghi đè các tệp save trong \"{{path}}\" bằng bản từ {{date}}. Các tệp cục bộ không thuộc bản sao lưu này sẽ bị xóa. Không thể hoàn tác.",
-    "safetyBackupLabel": "Sao lưu save hiện tại trước khi khôi phục",
+    "description": "Thao tác này sẽ ghi đè các tệp trong những thư mục đã chọn bằng bản từ {{date}}. Các tệp cục bộ trong những thư mục đó không thuộc bản sao lưu này sẽ bị xóa. Không thể hoàn tác.",
+    "safetyBackupLabel": "Sao lưu tệp hiện tại trước khi khôi phục",
     "restoredToast": "Đã khôi phục {{name}} về bản {{version}}",
-    "restoreFailedToast": "Khôi phục thất bại"
+    "restoreFailedToast": "Khôi phục thất bại",
+    "foldersLabel": "Thư mục cần khôi phục",
+    "sourceSummary": "{{fileCount}} tệp · {{size}} · {{path}}",
+    "sourceNotConfigured": "Chưa cấu hình cho game này trên thiết bị này"
   }
 }

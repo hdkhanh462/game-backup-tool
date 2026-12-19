@@ -1,8 +1,8 @@
-import { AddEditGameDialog } from '@renderer/components/AddEditGameDialog';
 import { AddGameCard } from '@renderer/components/AddGameCard';
 import { BackupHistoryDialog } from '@renderer/components/BackupHistoryDialog';
 import { DriveFolderPickerDialog } from '@renderer/components/DriveFolderPickerDialog';
 import { GameCard } from '@renderer/components/GameCard';
+import { GameEditorPage } from '@renderer/components/GameEditorPage';
 import { GoogleAccountBar } from '@renderer/components/GoogleAccountBar';
 import { ImportGamesDialog } from '@renderer/components/ImportGamesDialog';
 import { RestoreConfirmDialog } from '@renderer/components/RestoreConfirmDialog';
@@ -29,7 +29,8 @@ function App(): React.JSX.Element {
   const { t } = useTranslation();
   const { games } = useGames();
   const { status } = useAuthStatus();
-  const openAddGameDialog = useDialogStore((state) => state.openAddGameDialog);
+  const openAddGame = useDialogStore((state) => state.openAddGame);
+  const gameEditor = useDialogStore((state) => state.gameEditor);
   const openImportGamesDialog = useDialogStore((state) => state.openImportGamesDialog);
   const { data: appVersion } = useQuery({ queryKey: ['appVersion'], queryFn: () => api.system.getVersion(), staleTime: Infinity });
   const setOperation = useOperationStore((state) => state.setOperation);
@@ -64,7 +65,9 @@ function App(): React.JSX.Element {
       </header>
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 p-6">
-        {games.length === 0 && status.state !== 'connected' ? (
+        {gameEditor.open ? (
+          <GameEditorPage game={gameEditor.game} />
+        ) : games.length === 0 && status.state !== 'connected' ? (
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -74,7 +77,7 @@ function App(): React.JSX.Element {
               <EmptyDescription>{t('games:empty.description')}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button onClick={() => openAddGameDialog()}>
+              <Button onClick={() => openAddGame()}>
                 <PlusIcon data-icon="inline-start" />
                 {t('actions.addGame')}
               </Button>
@@ -82,7 +85,7 @@ function App(): React.JSX.Element {
           </Empty>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <AddGameCard onClick={() => openAddGameDialog()} />
+            <AddGameCard onClick={() => openAddGame()} />
             {games.map((game) => (
               <GameCard key={game.id} game={game} />
             ))}
@@ -90,7 +93,6 @@ function App(): React.JSX.Element {
         )}
       </main>
 
-      <AddEditGameDialog />
       <DriveFolderPickerDialog />
       <BackupHistoryDialog />
       <RestoreConfirmDialog />

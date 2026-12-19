@@ -15,7 +15,8 @@ import { api } from '@renderer/lib/api';
 import { formatBytes } from '@renderer/lib/format';
 import { queryClient } from '@renderer/lib/queryClient';
 import { useDialogStore } from '@renderer/store/useDialogStore';
-import type { Game } from '@shared/types';
+import { defaultRestoreSourceIds } from '@shared/gameSources';
+import type { Game, GameSource } from '@shared/types';
 import type { TFunction } from 'i18next';
 import { CloudIcon, DownloadIcon, FolderOpenIcon, HardDriveIcon, HistoryIcon, MoreVerticalIcon, PencilIcon, TrashIcon, UploadIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -43,18 +44,23 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
   const { settings } = useSettings();
   const { status } = useAuthStatus();
   const isDriveConnected = status.state === 'connected';
-  const openEditGameDialog = useDialogStore((state) => state.openEditGameDialog);
+  const openEditGame = useDialogStore((state) => state.openEditGame);
   const openBackupHistoryDialog = useDialogStore((state) => state.openBackupHistoryDialog);
   const openRestoreConfirmDialog = useDialogStore((state) => state.openRestoreConfirmDialog);
   const { operation, isBusy, runBackup, restoreVersion } = useBackup(game.id);
   const [isCheckingRestore, setIsCheckingRestore] = useState(false);
 
-  const handleBackup = (): void => {
-    runBackup({
-      onSuccess: () => toast.add({ title: t('games:card.backedUpToast', { name: game.name }), type: 'success' }),
-      onError: (error) => toast.add({ title: t('games:card.backupFailedToast'), description: String(error), type: 'error' }),
-    });
+  const handleBackup = (sourceIds?: string[]): void => {
+    runBackup(
+      {
+        onSuccess: () => toast.add({ title: t('games:card.backedUpToast', { name: game.name }), type: 'success' }),
+        onError: (error) => toast.add({ title: t('games:card.backupFailedToast'), description: String(error), type: 'error' }),
+      },
+      sourceIds ? { sourceIds } : undefined,
+    );
   };
+
+  const disabledSources = game.sources.filter((s) => !s.enabled);
 
   const handleRestoreClick = async (): Promise<void> => {
     setIsCheckingRestore(true);
@@ -64,11 +70,13 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
         toast.add({ title: t('games:card.noBackupsYet'), type: 'info' });
         return;
       }
-      const latest = versions[0];
-      if (!settings.confirmBeforeOverwrite) {
+      // The newest version that actually contains an enabled source (a mods-only backup shouldn't be what a plain restore picks).
+      const withDefaults = versions.find((v) => defaultRestoreSourceIds(game, v.sources).length > 0);
+      const latest = withDefaults ?? versions[0];
+      if (!settings.confirmBeforeOverwrite && withDefaults) {
         restoreVersion(
           latest.id,
-          { safetyBackup: settings.safetyBackupBeforeRestore, deleteExtraneous: true },
+          { safetyBackup: settings.safetyBackupBeforeRestore, deleteExtraneous: true, sourceIds: defaultRestoreSourceIds(game, latest.sources) },
           {
             onSuccess: () => toast.add({ title: t('games:card.restoredToast', { name: game.name }), type: 'success' }),
             onError: (error) => toast.add({ title: t('games:card.restoreFailedToast'), description: String(error), type: 'error' }),
@@ -100,10 +108,15 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
         <CardDescription>{statusBadge(game, t)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-        <p className="flex items-center gap-1.5 truncate" title={t('games:card.local', { path: game.localPath })}>
-          <HardDriveIcon className="size-3.5 shrink-0" />
-          <span className="truncate">{t('games:card.local', { path: game.localPath })}</span>
-        </p>
+        {game.sources.map((source) => {
+          const text = game.sources.length > 1 ? t('games:card.localWithLabel', { label: source.label, path: source.localPath }) : t('games:card.local', { path: source.localPath });
+          return (
+            <p key={source.id} className={`flex items-center gap-1.5 truncate ${source.enabled ? '' : 'opacity-60'}`} title={text}>
+              <HardDriveIcon className="size-3.5 shrink-0" />
+              <span className="truncate">{text}</span>
+            </p>
+          );
+        })}
         <p className="flex items-center gap-1.5 truncate" title={t('games:card.drive', { path: game.driveFolderPath ?? t('games:card.driveNotSet') })}>
           <CloudIcon className="size-3.5 shrink-0" />
           <span className="truncate">{t('games:card.drive', { path: game.driveFolderPath ?? t('games:card.driveNotSet') })}</span>
@@ -121,7 +134,7 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
         </CardContent>
       )}
       <CardFooter className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={isBusy || !isDriveConnected} onClick={handleBackup}>
+        <Button size="sm" disabled={isBusy || !isDriveConnected} onClick={() => handleBackup()}>
           <UploadIcon data-icon="inline-start" />
           {t('actions.backup')}
         </Button>
@@ -139,11 +152,19 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
             <span className="sr-only">{t('actions.moreActions')}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-48">
-            <DropdownMenuItem onClick={() => api.system.openPath(game.localPath)}>
-              <FolderOpenIcon data-icon="inline-start" />
-              {t('actions.openSaveFolder')}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={isBusy || isRemoving} onClick={() => openEditGameDialog(game)}>
+            {game.sources.map((source: GameSource) => (
+              <DropdownMenuItem key={source.id} onClick={() => api.system.openPath(source.localPath)}>
+                <FolderOpenIcon data-icon="inline-start" />
+                {game.sources.length > 1 ? t('actions.openFolderNamed', { label: source.label }) : t('actions.openSaveFolder')}
+              </DropdownMenuItem>
+            ))}
+            {disabledSources.map((source) => (
+              <DropdownMenuItem key={`backup-${source.id}`} disabled={isBusy || !isDriveConnected} onClick={() => handleBackup([source.id])}>
+                <UploadIcon data-icon="inline-start" />
+                {t('actions.backupSource', { label: source.label })}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem disabled={isBusy || isRemoving} onClick={() => openEditGame(game)}>
               <PencilIcon data-icon="inline-start" />
               {t('actions.edit')}
             </DropdownMenuItem>

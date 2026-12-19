@@ -10,9 +10,12 @@
   },
   "restoreConfirm": {
     "title": "Restore {{name}}?",
-    "description": "This will overwrite the save files in \"{{path}}\" with the version from {{date}}. Local files that are not part of this backup will be removed. This cannot be undone.",
-    "safetyBackupLabel": "Back up current save before restoring",
+    "description": "This will overwrite the files in the selected folders with the version from {{date}}. Local files in those folders that are not part of this backup will be removed. This cannot be undone.",
+    "safetyBackupLabel": "Back up current files before restoring",
     "restoredToast": "{{name}} restored to {{version}}",
-    "restoreFailedToast": "Restore failed"
+    "restoreFailedToast": "Restore failed",
+    "foldersLabel": "Folders to restore",
+    "sourceSummary": "{{fileCount}} files · {{size}} · {{path}}",
+    "sourceNotConfigured": "Not configured for this game on this device"
   }
 }

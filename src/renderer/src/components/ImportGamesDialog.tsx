@@ -10,11 +10,21 @@ import { gamesQueries } from '@renderer/features/games/queries';
 import { api } from '@renderer/lib/api';
 import { useDialogStore } from '@renderer/store/useDialogStore';
 import { DEFAULT_GAME_FILTER } from '@shared/gameFilter';
-import type { DriveGameCandidate } from '@shared/types';
+import { LEGACY_SOURCE_ID, LEGACY_SOURCE_LABEL } from '@shared/gameSources';
+import type { DriveGameCandidate, GameSource } from '@shared/types';
 import { useQuery } from '@tanstack/react-query';
 import { CloudDownloadIcon, FolderIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+/** Candidates without synced settings (backed up by an older version) have a single folder. */
+function candidateSources(candidate: DriveGameCandidate): GameSource[] {
+  return candidate.sources ?? [{ id: LEGACY_SOURCE_ID, label: LEGACY_SOURCE_LABEL, localPath: '', filter: DEFAULT_GAME_FILTER, enabled: true }];
+}
+
+function pathKey(candidateId: string, sourceId: string): string {
+  return `${candidateId}/${sourceId}`;
+}
 
 export function ImportGamesDialog(): React.JSX.Element {
   const { t } = useTranslation(['common', 'games']);
@@ -37,31 +47,37 @@ export function ImportGamesDialog(): React.JSX.Element {
 
   const { data: candidates = [], isLoading } = useQuery(gamesQueries.importCandidates(open && status.state === 'connected'));
 
-  // Pre-fill with the path template another device saved to Drive (e.g. %APPDATA%\Game\Saves).
+  // Pre-fill with the path templates another device saved to Drive (e.g. %APPDATA%\Game\Saves).
   useEffect(() => {
-    const fresh = candidates.filter((c) => c.localPath && !prefilled.has(c.id));
+    const fresh = candidates.filter((c) => c.sources && !prefilled.has(c.id));
     if (fresh.length === 0) return;
     setPrefilled((prev) => new Set([...prev, ...fresh.map((c) => c.id)]));
     setLocalPaths((prev) => {
       const next = { ...prev };
-      for (const c of fresh) if (c.localPath && next[c.id] === undefined) next[c.id] = c.localPath;
+      for (const c of fresh) for (const source of c.sources ?? []) if (source.localPath && next[pathKey(c.id, source.id)] === undefined) next[pathKey(c.id, source.id)] = source.localPath;
       return next;
     });
   }, [candidates, prefilled]);
 
-  const handleBrowse = async (candidateId: string): Promise<void> => {
+  const handleBrowse = async (key: string): Promise<void> => {
     const picked = await api.system.pickFolder();
     if (!picked) return;
     const collapsed = await api.system.collapsePath(picked);
-    setLocalPaths((prev) => ({ ...prev, [candidateId]: collapsed }));
+    setLocalPaths((prev) => ({ ...prev, [key]: collapsed }));
   };
 
+  // Folders left without a path on this device are skipped, so a mods folder can be linked later or never.
+  const linkedSources = (candidate: DriveGameCandidate): GameSource[] =>
+    candidateSources(candidate)
+      .map((source) => ({ ...source, localPath: localPaths[pathKey(candidate.id, source.id)]?.trim() ?? '' }))
+      .filter((source) => source.localPath !== '');
+
   const handleImport = (candidate: DriveGameCandidate): void => {
-    const localPath = localPaths[candidate.id]?.trim();
-    if (!localPath) return;
+    const sources = linkedSources(candidate);
+    if (sources.length === 0) return;
     setImportingId(candidate.id);
     importGame(
-      { name: candidate.name, localPath, driveFolderId: candidate.id, driveFolderPath: candidate.path, filter: candidate.filter ?? DEFAULT_GAME_FILTER },
+      { name: candidate.name, sources, driveFolderId: candidate.id, driveFolderPath: candidate.path },
       {
         onSuccess: () => {
           toast.add({ title: t('games:import.importedToast', { name: candidate.name }), type: 'success' });
@@ -104,21 +120,22 @@ export function ImportGamesDialog(): React.JSX.Element {
                   <p className="text-sm font-medium">{candidate.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{candidate.path}</p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Input
-                    value={localPaths[candidate.id] ?? ''}
-                    onChange={(event) => setLocalPaths((prev) => ({ ...prev, [candidate.id]: event.target.value }))}
-                    placeholder={t('games:form.localPathPlaceholder')}
-                    className="min-w-0 flex-1"
-                  />
-                  <Button type="button" variant="outline" size="sm" onClick={() => handleBrowse(candidate.id)}>
-                    <FolderIcon data-icon="inline-start" />
-                    {t('actions.browse')}
-                  </Button>
-                  <Button type="button" size="sm" disabled={!localPaths[candidate.id] || (isImporting && importingId === candidate.id)} onClick={() => handleImport(candidate)}>
-                    {t('actions.import')}
-                  </Button>
-                </div>
+                {candidateSources(candidate).map((source) => {
+                  const key = pathKey(candidate.id, source.id);
+                  return (
+                    <div key={source.id} className="flex items-center gap-2">
+                      {candidate.sources && candidate.sources.length > 1 && <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">{source.label}</span>}
+                      <Input value={localPaths[key] ?? ''} onChange={(event) => setLocalPaths((prev) => ({ ...prev, [key]: event.target.value }))} placeholder={t('games:form.localPathPlaceholder')} className="min-w-0 flex-1" />
+                      <Button type="button" variant="outline" size="sm" onClick={() => handleBrowse(key)}>
+                        <FolderIcon data-icon="inline-start" />
+                        {t('actions.browse')}
+                      </Button>
+                    </div>
+                  );
+                })}
+                <Button type="button" size="sm" className="self-end" disabled={linkedSources(candidate).length === 0 || (isImporting && importingId === candidate.id)} onClick={() => handleImport(candidate)}>
+                  {t('actions.import')}
+                </Button>
               </div>
             ))}
           </div>

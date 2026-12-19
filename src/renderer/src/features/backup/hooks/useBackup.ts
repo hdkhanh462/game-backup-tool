@@ -33,9 +33,9 @@ export function useBackup(gameId: string): UseBackupResult {
   const runMutation = useMutation(backupMutations.run(gameId));
   const restoreMutation = useMutation(restoreMutations.run(gameId));
 
-  const runBackup: UseBackupResult['runBackup'] = (callbacks) => {
+  const runBackup: UseBackupResult['runBackup'] = (callbacks, options) => {
     setOperation(gameId, { type: 'backup', progress: null });
-    runMutation.mutate(undefined, {
+    runMutation.mutate(options, {
       onSuccess: callbacks?.onSuccess,
       onError: callbacks?.onError,
       onSettled: () => setOperation(gameId, null),

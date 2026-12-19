@@ -6,6 +6,7 @@
     "editGame": "Edit Game",
     "save": "Save",
     "cancel": "Cancel",
+    "back": "Back",
     "browse": "Browse",
     "choose": "Choose",
     "create": "Create",
@@ -26,7 +27,9 @@
     "copySignInLink": "Copy sign-in link",
     "signInLinkCopied": "Sign-in link copied. Paste it into any browser.",
     "selectThisFolder": "Select This Folder",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "openFolderNamed": "Open {{label}} Folder",
+    "backupSource": "Back up “{{label}}”"
   },
   "theme": {
     "label": "Theme",

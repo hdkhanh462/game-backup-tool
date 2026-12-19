@@ -4,7 +4,8 @@ import { appendFile, mkdir, rm, writeFile } from 'fs/promises';
 import path from 'path';
 
 import { normalizeFilter } from '../shared/gameFilter';
-import type { Game, GameFilter, GameSyncConfig } from '../shared/types';
+import { LEGACY_SOURCE_ID, LEGACY_SOURCE_LABEL, normalizeSources } from '../shared/gameSources';
+import type { Game, GameFilter, GameSource, GameSyncConfig } from '../shared/types';
 import * as drive from './drive';
 
 const CONFIG_FILE_NAME = 'game-backup-config.json';
@@ -29,7 +30,8 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-type GameEntry = Omit<GameSyncConfig, 'schemaVersion'>;
+/** `localPath` and `filter` are what older versions wrote, before a game could have several sources. */
+type GameEntry = Omit<GameSyncConfig, 'schemaVersion' | 'sources'> & { sources?: GameSource[]; localPath?: string; filter?: GameFilter };
 
 interface RootConfig {
   schemaVersion: 1;
@@ -38,8 +40,7 @@ interface RootConfig {
 }
 
 export interface SyncedGameSettings {
-  localPath: string | null;
-  filter: GameFilter | null;
+  sources: GameSource[] | null;
 }
 
 async function loadRootConfig(rootId: string): Promise<{ fileId: string | null; config: RootConfig }> {
@@ -69,7 +70,7 @@ async function uploadConfigFile(rootId: string, config: RootConfig, previousFile
 let writeQueue: Promise<void> = Promise.resolve();
 
 /** Best-effort: saves a game's portable settings into one shared config file in the folder that contains the game's Drive folder. Never throws. */
-export function write(game: Pick<Game, 'name' | 'localPath' | 'filter' | 'driveFolderId'>): Promise<void> {
+export function write(game: Pick<Game, 'name' | 'sources' | 'driveFolderId'>): Promise<void> {
   const task = writeQueue.then(async () => {
     if (!game.driveFolderId) return;
     let rootId = 'unknown';
@@ -82,7 +83,7 @@ export function write(game: Pick<Game, 'name' | 'localPath' | 'filter' | 'driveF
       }
       rootId = parentId;
       const { fileId, config } = await loadRootConfig(rootId);
-      config.games[game.driveFolderId] = { name: game.name, localPath: game.localPath, filter: game.filter };
+      config.games[game.driveFolderId] = { name: game.name, sources: game.sources };
       await uploadConfigFile(rootId, config, fileId);
       await logSync(`synced ${game.name} to root ${rootId} (${fileId ? 'replaced existing file' : 'created new file'}, ${Object.keys(config.games).length} games)`);
     } catch (error) {
@@ -100,10 +101,9 @@ export async function readAll(rootId: string): Promise<Map<string, SyncedGameSet
   try {
     const { config } = await loadRootConfig(rootId);
     for (const [folderId, entry] of Object.entries(config.games)) {
-      result.set(folderId, {
-        localPath: typeof entry.localPath === 'string' && entry.localPath ? entry.localPath : null,
-        filter: entry.filter ? normalizeFilter(entry.filter) : null,
-      });
+      const legacy = typeof entry.localPath === 'string' && entry.localPath ? [{ id: LEGACY_SOURCE_ID, label: LEGACY_SOURCE_LABEL, localPath: entry.localPath, filter: normalizeFilter(entry.filter), enabled: true }] : [];
+      const sources = normalizeSources(entry.sources ?? legacy);
+      result.set(folderId, { sources: sources.length > 0 ? sources : null });
     }
   } catch (error) {
     // no config yet or unreadable: candidates just come back without a suggested path

@@ -20,14 +20,15 @@
     "restoredToast": "Đã khôi phục {{name}}",
     "restoreFailedToast": "Khôi phục thất bại",
     "removedToast": "Đã xóa {{name}}",
-    "removeFailedToast": "Xóa game thất bại"
+    "removeFailedToast": "Xóa game thất bại",
+    "localWithLabel": "{{label}}: {{path}}"
   },
   "form": {
     "nameLabel": "Tên",
     "namePlaceholder": "Cyberpunk 2077",
     "nameRequired": "Vui lòng nhập tên.",
-    "localPathLabel": "Thư mục save trên máy",
-    "localPathRequired": "Chọn thư mục save trên máy.",
+    "localPathLabel": "Thư mục trên máy",
+    "localPathRequired": "Chọn thư mục trên máy.",
     "localPathPlaceholder": "Chưa chọn",
     "driveSubfolderLabel": "Thư mục con trên Drive",
     "connectDriveFirst": "Kết nối Google Drive trước",
@@ -36,13 +37,20 @@
     "addFailedToast": "Thêm game thất bại",
     "updateFailedToast": "Cập nhật game thất bại",
     "resolvedPath": "Đường dẫn thực: {{path}}",
-    "localPathHint": "Hỗ trợ placeholder như %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Được lưu lên Drive để máy khác dùng lại.",
+    "localPathHint": "Đường dẫn hỗ trợ placeholder như %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Được lưu lên Drive để máy khác dùng lại. Thư mục đang tắt sẽ bị bỏ qua khi bấm Sao lưu; dùng menu trên thẻ game để sao lưu riêng khi cần.",
     "filterLabel": "Lọc tệp & thư mục",
-    "filterHint": "Bỏ qua các tệp khớp pattern. Dùng ! để giữ lại tệp. Chỉ sao lưu một số tệp: *, !*/, !*.sav"
+    "filterHint": "Bỏ qua các tệp khớp pattern. Dùng ! để giữ lại tệp. Chỉ sao lưu một số tệp: *, !*/, !*.sav",
+    "sourceLabelLabel": "Tên",
+    "sourceLabelPlaceholder": "Save, Config, Mod…",
+    "sourceLabelRequired": "Vui lòng nhập tên.",
+    "defaultSourceLabel": "Save",
+    "sourceEnabledLabel": "Đưa vào sao lưu",
+    "addSource": "Thêm thư mục",
+    "noSourceEnabled": "Bật ít nhất một thư mục."
   },
   "import": {
     "title": "Nhập game từ Drive",
-    "description": "Các game đã sao lưu từ thiết bị khác sẽ hiện ở đây. Chọn thư mục save trên máy để liên kết từng game trên thiết bị này.",
+    "description": "Các game đã sao lưu từ thiết bị khác sẽ hiện ở đây. Chọn thư mục trên máy cho từng mục để liên kết; mục để trống sẽ bị bỏ qua.",
     "connectFirst": "Kết nối Google Drive trước.",
     "emptyTitle": "Không có gì để nhập",
     "emptyDescription": "Mọi thư mục sao lưu trên Drive đều đã được liên kết với một game ở đây.",

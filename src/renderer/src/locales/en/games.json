@@ -20,14 +20,15 @@
     "restoredToast": "{{name}} restored",
     "restoreFailedToast": "Restore failed",
     "removedToast": "{{name}} removed",
-    "removeFailedToast": "Failed to remove game"
+    "removeFailedToast": "Failed to remove game",
+    "localWithLabel": "{{label}}: {{path}}"
   },
   "form": {
     "nameLabel": "Name",
     "namePlaceholder": "Cyberpunk 2077",
     "nameRequired": "Name is required.",
-    "localPathLabel": "Local Save Folder",
-    "localPathRequired": "Choose the local save folder.",
+    "localPathLabel": "Local folder",
+    "localPathRequired": "Choose the local folder.",
     "localPathPlaceholder": "Not selected",
     "driveSubfolderLabel": "Drive Subfolder",
     "connectDriveFirst": "Connect Google Drive first",
@@ -36,13 +37,20 @@
     "addFailedToast": "Failed to add game",
     "updateFailedToast": "Failed to update game",
     "resolvedPath": "Resolves to: {{path}}",
-    "localPathHint": "Supports placeholders such as %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Saved to Drive so other devices can reuse it.",
+    "localPathHint": "Paths support placeholders such as %USERPROFILE%, %APPDATA%, %LOCALAPPDATA%, %DOCUMENTS%, %SAVEDGAMES%. Saved to Drive so other devices can reuse them. Folders that are switched off are skipped by Backup; use the card menu to back them up on demand.",
     "filterLabel": "File & folder filter",
-    "filterHint": "Files matching a pattern are skipped. Use ! to keep files. To back up only some files: *, !*/, !*.sav"
+    "filterHint": "Files matching a pattern are skipped. Use ! to keep files. To back up only some files: *, !*/, !*.sav",
+    "sourceLabelLabel": "Name",
+    "sourceLabelPlaceholder": "Saves, Config, Mods…",
+    "sourceLabelRequired": "Name is required.",
+    "defaultSourceLabel": "Saves",
+    "sourceEnabledLabel": "Include in backup",
+    "addSource": "Add folder",
+    "noSourceEnabled": "Turn on at least one folder."
   },
   "import": {
     "title": "Import games from Drive",
-    "description": "Games backed up from another device show up here. Pick a local save folder to link each one on this device.",
+    "description": "Games backed up from another device show up here. Pick a local folder for each one to link it on this device; folders left empty are skipped.",
     "connectFirst": "Connect Google Drive first.",
     "emptyTitle": "Nothing to import",
     "emptyDescription": "Every backup folder in your Drive is already linked to a game here.",

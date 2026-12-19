@@ -1,4 +1,4 @@
-import type { BackupRunResult, BackupVersion, RestoreOptions, TransferOp, TransferProgress } from '@shared/types';
+import type { BackupRunOptions, BackupRunResult, BackupVersion, RestoreOptions, TransferOp, TransferProgress } from '@shared/types';
 import type { UseMutateFunction } from '@tanstack/react-query';
 
 export interface OperationState {
@@ -26,7 +26,7 @@ export interface UseBackupResult {
   isBusy: boolean;
   isBackupPending: boolean;
   isRestorePending: boolean;
-  runBackup: (callbacks?: MutationCallbacks<BackupRunResult>) => void;
+  runBackup: (callbacks?: MutationCallbacks<BackupRunResult>, options?: BackupRunOptions) => void;
   restoreVersion: (versionId: string, options: RestoreOptions, callbacks?: MutationCallbacks<void>) => void;
 }
 

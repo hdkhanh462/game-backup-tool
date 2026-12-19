@@ -1,17 +1,14 @@
-import type { Game, GameFilter, GameInput } from '@shared/types';
+import type { Game, GameInput, GameSource } from '@shared/types';
 import type { UseMutateFunction } from '@tanstack/react-query';
 
 export interface GameCardProps {
   game: Game;
 }
 
-export interface GameFormValues {
-  name: string;
-  localPath: string;
-  driveFolderId: string | null;
-  driveFolderPath: string | null;
-  filter: GameFilter;
-}
+/** What the form hands back: exactly what is sent to the main process. */
+export type GameFormValues = GameInput;
+
+export type { GameSource };
 
 export interface GameFormProps {
   defaultValues?: GameFormValues;

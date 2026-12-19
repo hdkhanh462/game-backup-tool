@@ -5,6 +5,7 @@
     "addGame": "Thêm game",
     "editGame": "Sửa game",
     "save": "Lưu",
+    "back": "Quay lại",
     "cancel": "Hủy",
     "browse": "Duyệt",
     "choose": "Chọn",
@@ -26,7 +27,9 @@
     "copySignInLink": "Sao chép liên kết đăng nhập",
     "signInLinkCopied": "Đã sao chép liên kết. Dán vào trình duyệt bất kỳ.",
     "selectThisFolder": "Chọn thư mục này",
-    "moreActions": "Thao tác khác"
+    "moreActions": "Thao tác khác",
+    "openFolderNamed": "Mở thư mục {{label}}",
+    "backupSource": "Sao lưu “{{label}}”"
   },
   "theme": {
     "label": "Giao diện",

@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { normalizeFilter } from '../shared/gameFilter';
+import { normalizeGame, normalizeSources, type StoredGame } from '../shared/gameSources';
 import type { DriveGameCandidate, Game, GameInput } from '../shared/types';
 import * as auth from './auth';
 import * as backup from './backup';
@@ -8,23 +8,28 @@ import * as drive from './drive';
 import * as gameConfig from './gameConfig';
 import { getStore } from './store';
 
-function withFilter(game: Game): Game {
-  return { ...game, filter: normalizeFilter(game.filter) };
+type Store = Awaited<ReturnType<typeof getStore>>;
+
+/** Reads every game, migrating ones saved before sources existed. Writing the list back persists the migration. */
+function readGames(store: Store): Game[] {
+  return (store.get('games') as StoredGame[]).map(normalizeGame);
+}
+
+function assertValidSources(game: Pick<Game, 'sources'>): void {
+  if (game.sources.length === 0) throw new Error('A game needs at least one folder to back up');
+  if (game.sources.some((s) => !s.label || !s.localPath)) throw new Error('Every folder needs a name and a path');
 }
 
 export async function list(): Promise<Game[]> {
   const store = await getStore();
-  return store
-    .get('games')
-    .map(withFilter)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return readGames(store).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function get(id: string): Promise<Game> {
   const store = await getStore();
-  const game = store.get('games').find((g) => g.id === id);
+  const game = readGames(store).find((g) => g.id === id);
   if (!game) throw new Error(`Game not found: ${id}`);
-  return withFilter(game);
+  return game;
 }
 
 export async function add(input: GameInput): Promise<Game> {
@@ -33,28 +38,27 @@ export async function add(input: GameInput): Promise<Game> {
   const game: Game = {
     id: randomUUID(),
     name: input.name,
-    localPath: input.localPath,
+    sources: normalizeSources(input.sources),
     driveFolderId: input.driveFolderId,
     driveFolderPath: input.driveFolderPath,
-    filter: normalizeFilter(input.filter),
     lastBackupAt: null,
     lastBackupStatus: 'never',
     createdAt: now,
     updatedAt: now,
   };
-  const games = store.get('games');
-  games.push(game);
-  store.set('games', games);
+  assertValidSources(game);
+  store.set('games', [...readGames(store), game]);
   void gameConfig.write(game);
   return game;
 }
 
 export async function update(id: string, patch: Partial<GameInput>): Promise<Game> {
   const store = await getStore();
-  const games = store.get('games');
+  const games = readGames(store);
   const index = games.findIndex((g) => g.id === id);
   if (index === -1) throw new Error(`Game not found: ${id}`);
-  const updated: Game = { ...games[index], ...patch, filter: normalizeFilter(patch.filter ?? games[index].filter), updatedAt: new Date().toISOString() };
+  const updated: Game = { ...games[index], ...patch, sources: normalizeSources(patch.sources ?? games[index].sources), updatedAt: new Date().toISOString() };
+  assertValidSources(updated);
   games[index] = updated;
   store.set('games', games);
   void gameConfig.write(updated);
@@ -63,8 +67,10 @@ export async function update(id: string, patch: Partial<GameInput>): Promise<Gam
 
 export async function remove(id: string): Promise<void> {
   const store = await getStore();
-  const games = store.get('games').filter((g) => g.id !== id);
-  store.set('games', games);
+  store.set(
+    'games',
+    readGames(store).filter((g) => g.id !== id),
+  );
 }
 
 export async function importGame(input: GameInput): Promise<Game> {
@@ -88,8 +94,7 @@ export async function listImportCandidates(): Promise<DriveGameCandidate[]> {
 
   const store = await getStore();
   const claimedIds = new Set(
-    store
-      .get('games')
+    readGames(store)
       .map((g) => g.driveFolderId)
       .filter((id): id is string => id !== null),
   );
@@ -98,15 +103,12 @@ export async function listImportCandidates(): Promise<DriveGameCandidate[]> {
   const { folders } = await drive.listFolders(status.rootFolderId);
   const unclaimed = folders.filter((folder) => !claimedIds.has(folder.id));
   const synced = await gameConfig.readAll(status.rootFolderId);
-  return unclaimed.map((folder) => {
-    const settings = synced.get(folder.id);
-    return { id: folder.id, name: folder.name, path: `${rootPath}/${folder.name}`, localPath: settings?.localPath ?? null, filter: settings?.filter ?? null };
-  });
+  return unclaimed.map((folder) => ({ id: folder.id, name: folder.name, path: `${rootPath}/${folder.name}`, sources: synced.get(folder.id)?.sources ?? null }));
 }
 
 export async function recordBackupResult(id: string, result: { lastBackupAt: string | null; lastBackupStatus: Game['lastBackupStatus'] }): Promise<Game> {
   const store = await getStore();
-  const games = store.get('games');
+  const games = readGames(store);
   const index = games.findIndex((g) => g.id === id);
   if (index === -1) throw new Error(`Game not found: ${id}`);
   const updated: Game = { ...games[index], ...result, updatedAt: new Date().toISOString() };

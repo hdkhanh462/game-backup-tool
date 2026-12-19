@@ -1,6 +1,6 @@
 import { gamesKeys } from '@renderer/features/games/queries';
 import { queryClient } from '@renderer/lib/queryClient';
-import type { BackupRunResult, BackupVersion } from '@shared/types';
+import type { BackupRunOptions, BackupRunResult, BackupVersion } from '@shared/types';
 import type { UseMutationOptions } from '@tanstack/react-query';
 
 import { backupApi, restoreApi } from './api';
@@ -8,8 +8,8 @@ import { backupVersionsKeys } from './queries';
 import type { RestoreVersionInput } from './types';
 
 export const backupMutations = {
-  run: (gameId: string): UseMutationOptions<BackupRunResult, Error, void> => ({
-    mutationFn: () => backupApi.run(gameId),
+  run: (gameId: string): UseMutationOptions<BackupRunResult, Error, BackupRunOptions | undefined> => ({
+    mutationFn: (options) => backupApi.run(gameId, options),
     onSuccess: (result) => {
       queryClient.setQueryData<BackupVersion[]>(backupVersionsKeys.all(gameId), (prev) => [result.version, ...(prev ?? []).filter((v) => v.id !== result.version.id)]);
     },

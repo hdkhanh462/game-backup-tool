@@ -5,7 +5,8 @@ import { hostname } from 'os';
 import path from 'path';
 
 import { isFileIncluded } from '../shared/gameFilter';
-import type { BackupManifest, BackupManifestFileEntry, BackupRunResult, BackupVersion, Game, TransferProgress } from '../shared/types';
+import { entrySourceId, manifestSources } from '../shared/gameSources';
+import type { BackupManifest, BackupManifestFileEntry, BackupRunOptions, BackupRunResult, BackupVersion, BackupVersionSource, Game, TransferProgress } from '../shared/types';
 import * as drive from './drive';
 import * as gameConfig from './gameConfig';
 import * as games from './games';
@@ -13,6 +14,7 @@ import { expandPath } from './pathTemplate';
 import * as settingsModule from './settings';
 
 interface ScannedFile {
+  sourceId: string;
   relativePath: string;
   absolutePath: string;
   size: number;
@@ -96,21 +98,40 @@ export async function listVersions(driveFolderId: string): Promise<BackupVersion
       device: manifest.device,
       totalBytes: manifest.totalBytes,
       fileCount: manifest.fileCount,
+      sources: manifestSources(manifest),
     });
   }
   return versions;
 }
 
-async function fetchLatestManifest(driveFolderId: string): Promise<BackupManifest | null> {
+const MAX_PREVIOUS_VERSIONS_SCANNED = 10;
+
+function entryKey(sourceId: string, relativePath: string): string {
+  return `${sourceId}\0${relativePath}`;
+}
+
+/**
+ * Previously uploaded files to reuse for incremental backups. A version may contain only some of the sources, so this walks back through
+ * recent versions until every requested source has been seen (the newest copy of a file wins).
+ */
+async function fetchPreviousEntries(driveFolderId: string, sourceIds: string[]): Promise<Map<string, BackupManifestFileEntry>> {
+  const previous = new Map<string, BackupManifestFileEntry>();
+  const pending = new Set(sourceIds);
   const { folders } = await drive.listFolders(driveFolderId);
-  const sorted = [...folders].sort((a, b) => b.name.localeCompare(a.name));
+  const sorted = [...folders].sort((a, b) => b.name.localeCompare(a.name)).slice(0, MAX_PREVIOUS_VERSIONS_SCANNED);
   for (const folder of sorted) {
+    if (pending.size === 0) break;
     const manifestFileId = await findManifestFileId(folder.id);
     if (!manifestFileId) continue;
     const manifest = await fetchManifest(manifestFileId);
-    if (manifest) return manifest;
+    if (!manifest) continue;
+    for (const entry of manifest.files) {
+      const sourceId = entrySourceId(entry);
+      if (pending.has(sourceId)) previous.set(entryKey(sourceId, entry.path), entry);
+    }
+    for (const source of manifestSources(manifest)) pending.delete(source.id);
   }
-  return null;
+  return previous;
 }
 
 export async function fetchVersionManifest(versionId: string): Promise<BackupManifest> {
@@ -125,7 +146,7 @@ export async function deleteVersion(versionId: string): Promise<void> {
   await drive.deleteFile(versionId);
 }
 
-export async function runBackup(game: Game, onProgress: (progress: TransferProgress) => void): Promise<BackupRunResult> {
+export async function runBackup(game: Game, onProgress: (progress: TransferProgress) => void, options: BackupRunOptions & { skipMissing?: boolean } = {}): Promise<BackupRunResult> {
   const gameId = game.id;
   if (!game.driveFolderId) throw new Error('This game has no Drive folder configured');
 
@@ -134,30 +155,45 @@ export async function runBackup(game: Game, onProgress: (progress: TransferProgr
   };
 
   try {
+    const sources = game.sources.filter((s) => (options.sourceIds ? options.sourceIds.includes(s.id) : s.enabled));
+    if (sources.length === 0) throw new Error('No folders are selected for backup');
+
     emit({ phase: 'scanning', filesDone: 0, filesTotal: 0, bytesDone: 0, bytesTotal: 0 });
-    const rootDir = expandPath(game.localPath);
-    const absoluteFiles = (await walk(rootDir)).filter((f) => isFileIncluded(game.filter, toPosix(path.relative(rootDir, f))));
-    const sizes = await Promise.all(absoluteFiles.map(async (f) => (await stat(f)).size));
-    const bytesTotal = sizes.reduce((a, b) => a + b, 0);
-    const filesTotal = absoluteFiles.length;
+    const found: { sourceId: string; rootDir: string; absolutePath: string; size: number }[] = [];
+    const scannedSourceIds: string[] = [];
+    for (const source of sources) {
+      const rootDir = expandPath(source.localPath);
+      const exists = await stat(rootDir).then(
+        (s) => s.isDirectory(),
+        () => false,
+      );
+      if (!exists) {
+        if (options.skipMissing) continue;
+        throw new Error(`Folder for "${source.label}" was not found: ${rootDir}`);
+      }
+      scannedSourceIds.push(source.id);
+      const absoluteFiles = (await walk(rootDir)).filter((f) => isFileIncluded(source.filter, toPosix(path.relative(rootDir, f))));
+      const sizes = await Promise.all(absoluteFiles.map(async (f) => (await stat(f)).size));
+      absoluteFiles.forEach((absolutePath, i) => found.push({ sourceId: source.id, rootDir, absolutePath, size: sizes[i] }));
+    }
+    const bytesTotal = found.reduce((a, f) => a + f.size, 0);
+    const filesTotal = found.length;
 
     const scanned: ScannedFile[] = [];
     let hashedBytes = 0;
-    for (let i = 0; i < absoluteFiles.length; i++) {
-      const absolutePath = absoluteFiles[i];
+    for (let i = 0; i < found.length; i++) {
+      const { sourceId, rootDir, absolutePath, size } = found[i];
       const relativePath = toPosix(path.relative(rootDir, absolutePath));
-      const size = sizes[i];
       const sha256 = await hashFile(absolutePath, (chunkBytes) => {
         hashedBytes += chunkBytes;
         emit({ phase: 'scanning', currentFile: relativePath, filesDone: i, filesTotal, bytesDone: hashedBytes, bytesTotal });
       });
-      scanned.push({ relativePath, absolutePath, size, sha256 });
+      scanned.push({ sourceId, relativePath, absolutePath, size, sha256 });
     }
 
     emit({ phase: 'diffing', filesDone: 0, filesTotal, bytesDone: 0, bytesTotal });
     const settings = await settingsModule.get();
-    const previousManifest = settings.incrementalBackupEnabled ? await fetchLatestManifest(game.driveFolderId) : null;
-    const previousByPath = new Map((previousManifest?.files ?? []).map((f) => [f.path, f] as const));
+    const previousByKey = settings.incrementalBackupEnabled ? await fetchPreviousEntries(game.driveFolderId, scannedSourceIds) : new Map<string, BackupManifestFileEntry>();
 
     const versionName = formatVersionName(new Date());
     const versionFolder = await drive.createFolder(versionName, game.driveFolderId);
@@ -168,35 +204,44 @@ export async function runBackup(game: Game, onProgress: (progress: TransferProgr
     for (let i = 0; i < scanned.length; i++) {
       const file = scanned[i];
       const dir = path.posix.dirname(file.relativePath);
-      const parentId = await ensureDriveDir(dir === '.' ? '' : dir, versionFolder.id, dirCache);
+      const drivePath = dir === '.' ? file.sourceId : `${file.sourceId}/${dir}`;
+      const parentId = await ensureDriveDir(drivePath, versionFolder.id, dirCache);
       const baseName = path.posix.basename(file.relativePath);
-      const previous = previousByPath.get(file.relativePath);
+      const previous = previousByKey.get(entryKey(file.sourceId, file.relativePath));
 
       let fileId: string;
+      const displayPath = `${file.sourceId}/${file.relativePath}`;
       if (previous && previous.size === file.size && previous.sha256 === file.sha256) {
-        emit({ phase: 'copying', currentFile: file.relativePath, filesDone: i, filesTotal, bytesDone, bytesTotal });
+        emit({ phase: 'copying', currentFile: displayPath, filesDone: i, filesTotal, bytesDone, bytesTotal });
         const copied = await drive.copyFile(previous.fileId, { name: baseName, parents: [parentId] });
         fileId = copied.id;
       } else {
         const uploaded = await drive.uploadFile(file.absolutePath, { name: baseName, parents: [parentId] }, (sent) => {
-          emit({ phase: 'uploading', currentFile: file.relativePath, filesDone: i, filesTotal, bytesDone: bytesDone + sent, bytesTotal });
+          emit({ phase: 'uploading', currentFile: displayPath, filesDone: i, filesTotal, bytesDone: bytesDone + sent, bytesTotal });
         });
         fileId = uploaded.id;
       }
       bytesDone += file.size;
-      manifestFiles.push({ path: file.relativePath, size: file.size, sha256: file.sha256, fileId });
+      manifestFiles.push({ source: file.sourceId, path: file.relativePath, size: file.size, sha256: file.sha256, fileId });
       emit({ phase: previous ? 'copying' : 'uploading', filesDone: i + 1, filesTotal, bytesDone, bytesTotal });
     }
 
     emit({ phase: 'finalizing', filesDone: filesTotal, filesTotal, bytesDone, bytesTotal });
+    const versionSources: BackupVersionSource[] = sources
+      .map((source) => {
+        const files = manifestFiles.filter((f) => f.source === source.id);
+        return { id: source.id, label: source.label, fileCount: files.length, totalBytes: files.reduce((a, f) => a + f.size, 0) };
+      })
+      .filter((s) => s.fileCount > 0);
     const manifest: BackupManifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       version: versionName,
       createdAt: new Date().toISOString(),
       device: hostname(),
       status: 'complete',
       totalBytes: bytesDone,
       fileCount: filesTotal,
+      sources: versionSources,
       files: manifestFiles,
     };
     await drive.uploadBuffer(Buffer.from(JSON.stringify(manifest)), {
@@ -209,7 +254,7 @@ export async function runBackup(game: Game, onProgress: (progress: TransferProgr
     await games.recordBackupResult(gameId, { lastBackupAt: manifest.createdAt, lastBackupStatus: 'success' });
     emit({ phase: 'done', filesDone: filesTotal, filesTotal, bytesDone, bytesTotal });
     return {
-      version: { id: versionFolder.id, name: versionName, createdAt: manifest.createdAt, device: manifest.device, totalBytes: manifest.totalBytes, fileCount: manifest.fileCount },
+      version: { id: versionFolder.id, name: versionName, createdAt: manifest.createdAt, device: manifest.device, totalBytes: manifest.totalBytes, fileCount: manifest.fileCount, sources: versionSources },
       status: 'success' as const,
     };
   } catch (error) {

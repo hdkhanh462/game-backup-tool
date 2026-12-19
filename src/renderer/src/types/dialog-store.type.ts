@@ -2,10 +2,11 @@ import type { DriveFolderPickerRequest } from '@renderer/features/drive/types';
 import type { BackupVersion, Game } from '@shared/types';
 
 export interface DialogState {
-  gameDialog: { open: boolean; game: Game | null };
-  openAddGameDialog: () => void;
-  openEditGameDialog: (game: Game) => void;
-  closeGameDialog: () => void;
+  /** The add/edit game page replaces the games list while open. */
+  gameEditor: { open: boolean; game: Game | null };
+  openAddGame: () => void;
+  openEditGame: (game: Game) => void;
+  closeGameEditor: () => void;
 
   driveFolderPicker: DriveFolderPickerRequest | null;
   openDriveFolderPicker: (request: DriveFolderPickerRequest) => void;

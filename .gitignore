@@ -8,3 +8,5 @@ out
 !.env.example
 .eslintcache
 release
+
+electron.vite.config.*.mjs
