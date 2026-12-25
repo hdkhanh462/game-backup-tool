@@ -68,7 +68,7 @@ export function RestoreConfirmDialog(): React.JSX.Element {
               <Field key={source.id} orientation="horizontal">
                 <FieldContent>
                   <FieldLabel htmlFor={`restore-source-${source.id}`}>{configured?.label ?? source.label}</FieldLabel>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs wrap-anywhere text-muted-foreground">
                     {configured ? t('backup:restoreConfirm.sourceSummary', { fileCount: source.fileCount, size: formatBytes(source.totalBytes), path: configured.localPath }) : t('backup:restoreConfirm.sourceNotConfigured')}
                   </p>
                 </FieldContent>
