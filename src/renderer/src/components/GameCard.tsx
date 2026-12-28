@@ -22,6 +22,9 @@ import { CloudIcon, DownloadIcon, FolderOpenIcon, HardDriveIcon, HistoryIcon, Mo
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+/** Folder lines a card may show, including the "+N more" line, so a game with many folders doesn't stretch its row. */
+const MAX_SOURCE_LINES = 3;
+
 function statusBadge(game: Game, t: TFunction): React.JSX.Element {
   if (game.lastBackupStatus === 'success') {
     return <Badge variant="secondary">{t('games:card.statusBackedUp')}</Badge>;
@@ -61,6 +64,11 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
   };
 
   const disabledSources = game.sources.filter((s) => !s.enabled);
+  const visibleSources = game.sources.length > MAX_SOURCE_LINES ? game.sources.slice(0, MAX_SOURCE_LINES - 1) : game.sources;
+  const hiddenSources = game.sources.slice(visibleSources.length);
+
+  const sourceText = (source: GameSource): string =>
+    game.sources.length > 1 ? t('games:card.localWithLabel', { label: source.label, path: source.localPath }) : t('games:card.local', { path: source.localPath });
 
   const handleRestoreClick = async (): Promise<void> => {
     setIsCheckingRestore(true);
@@ -108,8 +116,8 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
         <CardDescription>{statusBadge(game, t)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-        {game.sources.map((source) => {
-          const text = game.sources.length > 1 ? t('games:card.localWithLabel', { label: source.label, path: source.localPath }) : t('games:card.local', { path: source.localPath });
+        {visibleSources.map((source) => {
+          const text = sourceText(source);
           return (
             <p key={source.id} className={`flex items-center gap-1.5 truncate ${source.enabled ? '' : 'opacity-60'}`} title={text}>
               <HardDriveIcon className="size-3.5 shrink-0" />
@@ -117,6 +125,12 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
             </p>
           );
         })}
+        {hiddenSources.length > 0 && (
+          <p className="flex items-center gap-1.5 truncate" title={hiddenSources.map(sourceText).join('\n')}>
+            <FolderOpenIcon className="size-3.5 shrink-0" />
+            <span className="truncate">{t('games:card.moreFolders', { hidden: hiddenSources.length })}</span>
+          </p>
+        )}
         <p className="flex items-center gap-1.5 truncate" title={t('games:card.drive', { path: game.driveFolderPath ?? t('games:card.driveNotSet') })}>
           <CloudIcon className="size-3.5 shrink-0" />
           <span className="truncate">{t('games:card.drive', { path: game.driveFolderPath ?? t('games:card.driveNotSet') })}</span>
@@ -133,7 +147,7 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
           </p>
         </CardContent>
       )}
-      <CardFooter className="flex flex-wrap gap-2">
+      <CardFooter className="mt-auto flex flex-wrap gap-2">
         <Button size="sm" disabled={isBusy || !isDriveConnected} onClick={() => handleBackup()}>
           <UploadIcon data-icon="inline-start" />
           {t('actions.backup')}

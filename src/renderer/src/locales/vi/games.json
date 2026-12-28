@@ -21,7 +21,8 @@
     "restoreFailedToast": "Khôi phục thất bại",
     "removedToast": "Đã xóa {{name}}",
     "removeFailedToast": "Xóa game thất bại",
-    "localWithLabel": "{{label}}: {{path}}"
+    "localWithLabel": "{{label}}: {{path}}",
+    "moreFolders": "+{{hidden}} thư mục khác"
   },
   "form": {
     "nameLabel": "Tên",

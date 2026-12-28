@@ -21,7 +21,8 @@
     "restoreFailedToast": "Restore failed",
     "removedToast": "{{name}} removed",
     "removeFailedToast": "Failed to remove game",
-    "localWithLabel": "{{label}}: {{path}}"
+    "localWithLabel": "{{label}}: {{path}}",
+    "moreFolders": "+{{hidden}} more folders"
   },
   "form": {
     "nameLabel": "Name",
