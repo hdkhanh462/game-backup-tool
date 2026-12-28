@@ -22,9 +22,6 @@ import { CloudIcon, DownloadIcon, FolderOpenIcon, HardDriveIcon, HistoryIcon, Mo
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** Folder lines a card may show, including the "+N more" line, so a game with many folders doesn't stretch its row. */
-const MAX_SOURCE_LINES = 3;
-
 function statusBadge(game: Game, t: TFunction): React.JSX.Element {
   if (game.lastBackupStatus === 'success') {
     return <Badge variant="secondary">{t('games:card.statusBackedUp')}</Badge>;
@@ -64,8 +61,8 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
   };
 
   const disabledSources = game.sources.filter((s) => !s.enabled);
-  const visibleSources = game.sources.length > MAX_SOURCE_LINES ? game.sources.slice(0, MAX_SOURCE_LINES - 1) : game.sources;
-  const hiddenSources = game.sources.slice(visibleSources.length);
+  // Only the first folder is listed, the rest collapse into a "+N" so every card keeps the same height.
+  const [firstSource, ...hiddenSources] = game.sources;
 
   const sourceText = (source: GameSource): string =>
     game.sources.length > 1 ? t('games:card.localWithLabel', { label: source.label, path: source.localPath }) : t('games:card.local', { path: source.localPath });
@@ -116,20 +113,18 @@ export function GameCard({ game }: GameCardProps): React.JSX.Element {
         <CardDescription>{statusBadge(game, t)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-        {visibleSources.map((source) => {
-          const text = sourceText(source);
-          return (
-            <p key={source.id} className={`flex items-center gap-1.5 truncate ${source.enabled ? '' : 'opacity-60'}`} title={text}>
+        {firstSource && (
+          <div className="flex items-center gap-1.5">
+            <p className={`flex min-w-0 items-center gap-1.5 ${firstSource.enabled ? '' : 'opacity-60'}`} title={sourceText(firstSource)}>
               <HardDriveIcon className="size-3.5 shrink-0" />
-              <span className="truncate">{text}</span>
+              <span className="truncate">{sourceText(firstSource)}</span>
             </p>
-          );
-        })}
-        {hiddenSources.length > 0 && (
-          <p className="flex items-center gap-1.5 truncate" title={hiddenSources.map(sourceText).join('\n')}>
-            <FolderOpenIcon className="size-3.5 shrink-0" />
-            <span className="truncate">{t('games:card.moreFolders', { hidden: hiddenSources.length })}</span>
-          </p>
+            {hiddenSources.length > 0 && (
+              <span className="shrink-0 text-xs font-medium" title={hiddenSources.map(sourceText).join('\n')}>
+                +{hiddenSources.length}
+              </span>
+            )}
+          </div>
         )}
         <p className="flex items-center gap-1.5 truncate" title={t('games:card.drive', { path: game.driveFolderPath ?? t('games:card.driveNotSet') })}>
           <CloudIcon className="size-3.5 shrink-0" />
